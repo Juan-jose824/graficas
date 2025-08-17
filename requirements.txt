@@ -1,0 +1,7 @@
+pymongo
+plotly
+pandas
+plotnine
+bokeh
+altair
+vega_datasets

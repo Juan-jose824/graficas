@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Pedidos -  SMARTORDER</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body>
+    <h1>Gráfica de Pedidos</h1>
+    <div id="plotly-chart" style="width:80%; height:500px;"></div>
+
+    <script>
+        fetch('/visualization/plotly')
+        .then(response => response.json())
+        .then(fig => {
+            if (fig.data && fig.layout) {
+                Plotly.newPlot('plotly-chart', fig.data, fig.layout);
+            } else if (fig.error) {
+                document.getElementById('plotly-chart').innerHTML = 
+                    "<p>" + fig.error + "</p>";
+            } else {
+                document.getElementById('plotly-chart').innerHTML = 
+                    "<p>No se encontraron datos para graficar.</p>";
+            }
+        })
+        .catch(error => {
+            document.getElementById('plotly-chart').innerHTML = 
+                "<p>Error al cargar la gráfica: " + error + "</p>";
+            console.error(error);
+        });
+    </script>
+</body>
+</html>
