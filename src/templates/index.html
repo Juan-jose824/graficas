@@ -1,33 +1,65 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Pedidos -  SMARTORDER</title>
-    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
-</head>
-<body>
-    <h1>Gráfica de Pedidos</h1>
-    <div id="plotly-chart" style="width:80%; height:500px;"></div>
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from ..db.mongodb import get_db
+from src.visualizations.plotly_vis import create_bar_chart
 
-    <script>
-        fetch('/visualization/plotly')
-        .then(response => response.json())
-        .then(fig => {
-            if (fig.data && fig.layout) {
-                Plotly.newPlot('plotly-chart', fig.data, fig.layout);
-            } else if (fig.error) {
-                document.getElementById('plotly-chart').innerHTML = 
-                    "<p>" + fig.error + "</p>";
-            } else {
-                document.getElementById('plotly-chart').innerHTML = 
-                    "<p>No se encontraron datos para graficar.</p>";
-            }
+router = APIRouter()
+
+@router.get("/pedidos")
+async def get_pedidos():
+    try:
+        db = get_db()
+        collection = db['pedidos']
+        data = list(collection.find())
+        for item in data:
+            item["_id"] = str(item["_id"])
+        return JSONResponse(content=data)
+    except Exception as e:
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
+@router.get("/pedidos/aceptados")
+async def get_pedidos_aceptados():
+    try:
+        db = get_db()
+        collection = db['pedidos']
+        data = list(collection.find({"estado": "aceptado"}))
+        for item in data:
+            item["_id"] = str(item["_id"])
+        return JSONResponse(content=data)
+    except Exception as e:
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
+@router.get("/visualization/plotly")
+async def plotly_visualization():
+    try:
+        db = get_db()
+        collection = db['pedidos']
+
+        # Traer solo platillo y tiempo_preparacion
+        docs = list(collection.find({}, {"_id": 0, "platillo": 1, "tiempo_preparacion": 1}))
+
+        x_values = []
+        y_values = []
+        for doc in docs:
+            if "platillo" in doc and "tiempo_preparacion" in doc:
+                x_values.append(doc["platillo"])
+                try:
+                    y_values.append(float(doc["tiempo_preparacion"]))
+                except:
+                    y_values.append(0)  # fallback si no es numérico
+
+        # Si no hay datos, avisamos
+        if not x_values or not y_values:
+            return JSONResponse(content={"error": "No hay datos válidos para graficar"}, status_code=404)
+
+        # Crear gráfica con Plotly
+        fig = create_bar_chart({"x": x_values, "y": y_values}, x_column="x", y_column="y")
+
+        # Convertir a JSON compatible
+        return JSONResponse(content={
+            "data": [d.to_plotly_json() for d in fig.data],
+            "layout": fig.layout.to_plotly_json()
         })
-        .catch(error => {
-            document.getElementById('plotly-chart').innerHTML = 
-                "<p>Error al cargar la gráfica: " + error + "</p>";
-            console.error(error);
-        });
-    </script>
-</body>
-</html>
+
+    except Exception as e:
+        return JSONResponse(content={"error": str(e)}, status_code=500)
